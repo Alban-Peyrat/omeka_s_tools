@@ -12,12 +12,15 @@ from pathlib import Path
 
 class OmekaAPIClient(object):
 
-    def __init__(self, api_url, key_identity=None, key_credential=None, use_cache=True):
+    def __init__(self, api_url, key_identity=None, key_credential=None, user_agent=None, use_cache=True):
         self.api_url = api_url
         self.params = {
             'key_identity': key_identity,
             'key_credential': key_credential
         }
+        self.headers = {}
+        if user_agent != None:
+            self.headers["User-Agent"] = user_agent
         # Set up session and caching
         if use_cache:
             self.s = requests_cache.CachedSession(expire_after=3600)
@@ -28,7 +31,7 @@ class OmekaAPIClient(object):
         self.s.mount('http://', HTTPAdapter(max_retries=retries))
         self.s.mount('https://', HTTPAdapter(max_retries=retries))
 
-    def clear_cache():
+    def clear_cache(self):
         self.s.cache.clear()
 
     def process_response(self, response):
@@ -78,7 +81,7 @@ class OmekaAPIClient(object):
         * `total_results` - number of matching resources
         * `results` - a list of dicts, each containing a JSON-LD formatted representation of a resource
         '''
-        response = self.s.get(f'{self.api_url}/{resource_type}/', params=kwargs)
+        response = self.s.get(f'{self.api_url}/{resource_type}/', params=kwargs, headers=self.headers)
         data = self.process_response(response)
         return {'total_results': int(response.headers['Omeka-S-Total-Results']), 'results': data}
 
@@ -113,7 +116,7 @@ class OmekaAPIClient(object):
         Returns
         * a dict containing a JSON-LD formatted representation of the resource
         '''
-        response = self.s.get(f'{self.api_url}/{resource_type}/{resource_id}', params=self.params)
+        response = self.s.get(f'{self.api_url}/{resource_type}/{resource_id}', params=self.params, headers=self.headers)
         data = self.process_response(response)
         return data
 
@@ -258,7 +261,7 @@ class OmekaAPIClient(object):
         for prop in template['o:resource_template_property']:
             prop_url = prop['o:property']['@id']
             # The resource template doesn't include property terms, so we have to go to the property data
-            response = self.s.get(prop_url)
+            response = self.s.get(prop_url, headers=self.headers)
             data = self.process_response(response)
             # Use default data types if they're not defined in the resource template
             data_type = ['literal', 'uri', 'resource:item'] if prop['o:data_type'] == [] else prop['o:data_type']
@@ -330,9 +333,9 @@ class OmekaAPIClient(object):
             payload['o:item_set'] = self.format_resource_id(item_set_id, 'item_sets')
         if media_files:
             files = self.add_media_to_payload(payload, media_files)
-            response = self.s.post(f'{self.api_url}/items', files=files, params=self.params)
+            response = self.s.post(f'{self.api_url}/items', files=files, params=self.params, headers=self.headers)
         else:
-            response = self.s.post(f'{self.api_url}/items', json=payload, params=self.params)
+            response = self.s.post(f'{self.api_url}/items', json=payload, params=self.params, headers=self.headers)
         #print(response.text)
         data = self.process_response(response)
         return data
@@ -467,7 +470,7 @@ class OmekaAPIClient(object):
         To avoid problems, it's generally easiest to retrieve the resource first,
         make your desired changes to it, then submit the updated resource as your payload.
         '''
-        response = self.s.put(f'{self.api_url}/{resource_type}/{payload["o:id"]}', json=payload, params=self.params)
+        response = self.s.put(f'{self.api_url}/{resource_type}/{payload["o:id"]}', json=payload, params=self.params, headers=self.headers)
         data = self.process_response(response)
         return data
 
@@ -512,7 +515,7 @@ class OmekaAPIClient(object):
         payload.update(file_data)
         files[f'file[0]'] = path.read_bytes()
         files['data'] = (None, json.dumps(payload), 'application/json')
-        response = self.s.post(f'{self.api_url}/media', files=files, params=self.params)
+        response = self.s.post(f'{self.api_url}/media', files=files, params=self.params, headers=self.headers)
         data = self.process_response(response)
         return data
 
@@ -648,7 +651,7 @@ class OmekaAPIClient(object):
         * dict containing a JSON-LD representation of the uploaded template
         '''
         # Upload the template payload
-        response = self.s.post(f'{self.api_url}/resource_templates/', params=self.params, json=template_payload)
+        response = self.s.post(f'{self.api_url}/resource_templates/', params=self.params, json=template_payload, headers=self.headers)
         data = self.process_response(response)
         return data
 
@@ -691,6 +694,6 @@ class OmekaAPIClient(object):
         }
         if media_id:
             marker_payload['o:media'] = {'o:id': media_id}
-        response = self.s.post(f'{self.api_url}/mapping_markers/', json=marker_payload, params=self.params)
+        response = self.s.post(f'{self.api_url}/mapping_markers/', json=marker_payload, params=self.params, headers=self.headers)
         data = self.process_response(response)
         return data

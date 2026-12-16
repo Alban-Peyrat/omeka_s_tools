@@ -1,7 +1,9 @@
-from pkg_resources import parse_version
+
+from packaging.version import parse as parse_version
 from configparser import ConfigParser
 import setuptools,re,sys
 assert parse_version(setuptools.__version__)>=parse_version('36.2')
+# I'm doing a quick fix on this, but if it crashes again juste remove this 
 
 # note: all settings are in settings.ini; edit there, not here
 config = ConfigParser(delimiters=['='])
